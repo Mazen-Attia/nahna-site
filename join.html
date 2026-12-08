@@ -18,6 +18,8 @@
   code { display: block; text-align: center; font-size: 20px; letter-spacing: 1px; padding: 12px;
          border-radius: 12px; background: var(--bg); border: 1px solid var(--line); word-break: break-all; }
   .error { color: #c0392b; }
+  .inapp { border: 2px solid var(--rose); border-radius: 16px; padding: 12px 14px; margin-bottom: 16px; }
+  .inapp ol { margin: 8px 0 0; padding-left: 20px; }
 </style>
 </head>
 <body>
@@ -28,6 +30,21 @@
 </header>
 <main>
   <section id="ok" hidden>
+    <div id="inapp" class="inapp" hidden>
+      <b>Dieser Link ist in Messenger (oder einer anderen App) geöffnet – von dort startet Nahna nicht.</b>
+      <ol>
+        <li>Tippe unten auf „Code kopieren“.</li>
+        <li>Öffne Nahna → „Ich habe einen Code“ → einfügen → Beitreten.</li>
+      </ol>
+      <p class="muted">Oder oben rechts auf ⋯ → „In Safari öffnen“ / „Im Browser öffnen“, dann „In Nahna öffnen“.<br>
+        Opened inside Messenger or another app, Nahna cannot start from here: tap “Copy code”, open Nahna →
+        “I have a code” → paste. Or ⋯ → “Open in Safari”.<br>
+        Ouvert dans Messenger ou une autre app, Nahna ne peut pas démarrer d'ici : touche « Copier le code »,
+        ouvre Nahna → « J'ai un code » → colle. Ou ⋯ → « Ouvrir dans Safari ».</p>
+      <div class="actions">
+        <a id="safari" class="button light" href="#" hidden>In Safari öffnen · Open in Safari · Ouvrir dans Safari</a>
+      </div>
+    </div>
     <h2>Du bist eingeladen 💗</h2>
     <p class="muted">You are invited · Tu es invité(e)</p>
     <div class="actions">
@@ -58,8 +75,38 @@
     document.getElementById("ok").hidden = false;
     document.getElementById("code").textContent = code;
     document.getElementById("open").href = "nahna://join#" + encodeURIComponent(code);
-    document.getElementById("copy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(code); } catch (e) { /* the code stays visible to copy by hand */ }
+
+    // In-app browsers (Messenger, Facebook, Instagram, …) do not let a page start another app.
+    const ua = navigator.userAgent;
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Snapchat|TikTok|musical_ly|Line\//i.test(ua)) {
+      document.getElementById("inapp").hidden = false;
+      // iOS 17 and newer open Safari for "x-safari-https:"; elsewhere the link stays hidden.
+      if (/iPhone|iPad|iPod/.test(ua)) {
+        const safari = document.getElementById("safari");
+        safari.href = "x-safari-" + location.href;
+        safari.hidden = false;
+      }
+    }
+
+    const copy = document.getElementById("copy");
+    copy.addEventListener("click", async () => {
+      let done = false;
+      try { await navigator.clipboard.writeText(code); done = true; } catch (e) { /* try the old way below */ }
+      if (!done) {
+        // In-app browsers often have no clipboard API: copy through a hidden text field.
+        const field = document.createElement("textarea");
+        field.value = code;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        field.setSelectionRange(0, code.length);
+        try { done = document.execCommand("copy"); } catch (e) { done = false; }
+        field.remove();
+      }
+      // When nothing worked, the code stays visible to copy by hand.
+      if (done) copy.textContent = "Kopiert ✓ · Copied ✓ · Copié ✓";
     });
   } else {
     document.getElementById("bad").hidden = false;
